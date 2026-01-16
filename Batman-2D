@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Batman: Gotham Runner</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+body {
+  margin: 0;
+  background: black;
+  overflow: hidden;
+}
+canvas {
+  display: block;
+  margin: auto;
+  background: linear-gradient(#0b132b, #1c2541);
+}
+.controls {
+  position: fixed;
+  bottom: 15px;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: space-around;
+}
+button {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  border: none;
+  font-size: 22px;
+  background: rgba(255,255,255,0.25);
+  color: white;
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="game" width="960" height="540"></canvas>
+
+<!-- Mobile Controls -->
+<div class="controls">
+  <button id="left">◀</button>
+  <button id="jump">▲</button>
+  <button id="attack">🦇</button>
+</div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+const gravity = 0.8;
+const ground = 460;
+let cameraX = 0;
+
+// -------------------- BATMAN --------------------
+const batman = {
+  x: 100,
+  y: 300,
+  w: 40,
+  h: 60,
+  vy: 0,
+  speed: 5,
+  jumping: false,
+  health: 5
+};
+
+// -------------------- INPUT --------------------
+const keys = {};
+window.addEventListener("keydown", e => keys[e.code] = true);
+window.addEventListener("keyup", e => keys[e.code] = false);
+
+left.onclick = () => keys["ArrowLeft"] = true;
+jump.onclick = () => keys["ArrowUp"] = true;
+attack.onclick = throwBatarang;
+
+// -------------------- OBJECTS --------------------
+let batarangs = [];
+let enemies = [];
+let boss = null;
+
+const platforms = [
+  {x: 300, y: 380, w: 120, h: 15},
+  {x: 600, y: 330, w: 140, h: 15},
+  {x: 950, y: 360, w: 120, h: 15}
+];
+
+// -------------------- FUNCTIONS --------------------
+function throwBatarang() {
+  batarangs.push({
+    x: batman.x + batman.w,
+    y: batman.y + 25,
+    vx: 12
+  });
+}
+
+function spawnEnemy() {
+  const type = Math.random() > 0.5 ? "joker" : "penguin";
+  enemies.push({
+    type,
+    x: cameraX + canvas.width + 200,
+    y: ground - 40,
+    w: 40,
+    h: 40,
+    alive: true
+  });
+}
+setInterval(spawnEnemy, 2000);
+
+function spawnBoss() {
+  boss = {
+    x: cameraX + 900,
+    y: ground - 100,
+    w: 90,
+    h: 90,
+    health: 20
+  };
+}
+setTimeout(spawnBoss, 20000);
+
+// -------------------- UPDATE --------------------
+function update() {
+
+  if (keys["ArrowRight"]) {
+    batman.x += batman.speed;
+    cameraX += batman.speed;
+  }
+  if (keys["ArrowLeft"]) batman.x -= batman.speed;
+
+  if (keys["ArrowUp"] && !batman.jumping) {
+    batman.vy = -15;
+    batman.jumping = true;
+  }
+
+  batman.vy += gravity;
+  batman.y += batman.vy;
+
+  let onPlatform = false;
+  platforms.forEach(p => {
+    if (
+      batman.x + batman.w > p.x &&
+      batman.x < p.x + p.w &&
+      batman.y + batman.h > p.y &&
+      batman.y + batman.h < p.y + 20 &&
+      batman.vy >= 0
+    ) {
+      batman.y = p.y - batman.h;
+      batman.vy = 0;
+      batman.jumping = false;
+      onPlatform = true;
+    }
+  });
+
+  if (batman.y + batman.h >= ground && !onPlatform) {
+    batman.y = ground - batman.h;
+    batman.vy = 0;
+    batman.jumping = false;
+  }
+
+  batarangs.forEach(b => b.x += b.vx);
+
+  enemies.forEach(e => {
+    e.x -= e.type === "penguin" ? 4 : 2;
+
+    batarangs.forEach(b => {
+      if (
+        b.x < e.x + e.w &&
+        b.x + 10 > e.x &&
+        b.y < e.y + e.h &&
+        b.y + 10 > e.y
+      ) e.alive = false;
+    });
+  });
+
+  if (boss) {
+    batarangs.forEach(b => {
+      if (
+        b.x < boss.x + boss.w &&
+        b.x + 10 > boss.x &&
+        b.y < boss.y + boss.h &&
+        b.y + 10 > boss.y
+      ) boss.health--;
+    });
+    if (boss.health <= 0) boss = null;
+  }
+
+  enemies = enemies.filter(e => e.alive);
+  batarangs = batarangs.filter(b => b.x < cameraX + canvas.width);
+}
+
+// -------------------- DRAW --------------------
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Gotham skyline
+  ctx.fillStyle = "#101820";
+  for (let i = 0; i < 20; i++) {
+    ctx.fillRect(i * 200 - cameraX * 0.3, 200, 100, 200);
+  }
+
+  // Ground
+  ctx.fillStyle = "#111";
+  ctx.fillRect(0, ground, canvas.width, 80);
+
+  // Platforms
+  ctx.fillStyle = "#444";
+  platforms.forEach(p =>
+    ctx.fillRect(p.x - cameraX, p.y, p.w, p.h)
+  );
+
+  // Batman
+  ctx.fillStyle = "#000";
+  ctx.fillRect(batman.x - cameraX, batman.y, batman.w, batman.h);
+
+  // Batarangs
+  ctx.fillStyle = "#f5c518";
+  batarangs.forEach(b =>
+    ctx.fillRect(b.x - cameraX, b.y, 10, 4)
+  );
+
+  // Enemies
+  enemies.forEach(e => {
+    ctx.fillStyle = e.type === "joker" ? "#7b2cbf" : "#1b9aaa";
+    ctx.fillRect(e.x - cameraX, e.y, e.w, e.h);
+  });
+
+  // Boss
+  if (boss) {
+    ctx.fillStyle = "#ff006e";
+    ctx.fillRect(boss.x - cameraX, boss.y, boss.w, boss.h);
+  }
+
+  // HUD
+  ctx.fillStyle = "white";
+  ctx.font = "18px Arial";
+  ctx.fillText("Health: " + batman.health, 20, 30);
+  if (boss) ctx.fillText("Boss HP: " + boss.health, 20, 55);
+}
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>
